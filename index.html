@@ -599,6 +599,39 @@ textarea { resize: vertical; min-height: 52px; }
   .fg2,.fg3 { grid-template-columns:1fr; }
   .punch-pair { grid-template-columns:1fr; }
 }
+
+/* ── 今日出勤看板 ── */
+.nav-btn{position:relative;}
+.nav-badge{display:none;position:absolute;top:3px;right:6px;min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:var(--rose);color:#fff;font-size:.66rem;font-weight:700;line-height:17px;text-align:center;}
+.bd-row{display:grid;grid-template-columns:minmax(110px,1.1fr) minmax(130px,1.3fr) 82px 82px minmax(110px,.9fr) minmax(130px,1.2fr);gap:.6rem;align-items:center;padding:.7rem 1rem;border-bottom:1px solid var(--border);border-left:4px solid transparent;font-size:.84rem;}
+.bd-row:last-child{border-bottom:none;}
+.bd-head{font-size:.7rem;color:var(--muted2);background:var(--s2);padding-top:.45rem;padding-bottom:.45rem;}
+.bd-red{border-left-color:var(--rose);background:rgba(143,63,63,.06);}
+.bd-yellow{border-left-color:var(--amber);background:rgba(158,128,64,.06);}
+.bd-green{border-left-color:var(--sage);}
+.bd-gray{border-left-color:var(--border2);color:var(--muted2);}
+.bd-sub{display:block;font-size:.7rem;color:var(--muted2);}
+.bd-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:.35rem;}
+.bd-time{font-family:'JetBrains Mono',monospace;font-size:.86rem;}
+.bd-miss{color:var(--rose);font-weight:700;}
+.bd-tag{display:inline-block;margin-left:.3rem;padding:0 .35rem;border-radius:4px;font-size:.62rem;font-family:'Noto Sans TC',sans-serif;background:rgba(122,110,158,.15);color:var(--mauve);}
+.bd-late{display:block;font-size:.66rem;color:var(--amber);font-family:'Noto Sans TC',sans-serif;}
+.bd-b{display:inline-flex;padding:.2rem .65rem;border-radius:20px;font-size:.74rem;font-weight:700;white-space:nowrap;}
+.bd-b-red{background:rgba(143,63,63,.14);color:var(--rose);border:1px solid rgba(143,63,63,.3);}
+.bd-b-yellow{background:rgba(158,128,64,.14);color:var(--amber);border:1px solid rgba(158,128,64,.3);}
+.bd-b-green{background:rgba(107,143,114,.14);color:var(--sage);border:1px solid rgba(107,143,114,.3);}
+.bd-b-gray{background:var(--s2);color:var(--muted2);border:1px solid var(--border);}
+.bd-act{display:flex;gap:.4rem;flex-wrap:wrap;justify-content:flex-end;}
+.bd-todo{display:grid;grid-template-columns:130px minmax(90px,1fr) minmax(110px,1fr) minmax(190px,1.6fr);gap:.6rem;align-items:center;padding:.6rem 1rem;border-bottom:1px solid var(--border);font-size:.84rem;}
+.bd-todo:last-child{border-bottom:none;}
+.bd-empty{padding:1.4rem 1rem;text-align:center;color:var(--muted2);font-size:.84rem;}
+@media(max-width:720px){
+  .bd-row{grid-template-columns:1fr 1fr;}
+  .bd-head{display:none;}
+  .bd-act{grid-column:1 / -1;justify-content:flex-start;}
+  .bd-todo{grid-template-columns:1fr 1fr;}
+  .bd-todo .bd-act{grid-column:1 / -1;justify-content:flex-start;}
+}
 </style>
 </head>
 <body>
@@ -792,6 +825,7 @@ textarea { resize: vertical; min-height: 52px; }
     <button class="nav-btn emp-nav active" data-tip="打卡" onclick="go('punch',this)"><span class="ni">🕐</span><span>打卡</span></button>
     <button class="nav-btn emp-nav"        data-tip="我的班表" onclick="go('mySchedule',this)"><span class="ni">📅</span><span>我的班表</span></button>
     <button class="nav-btn emp-nav"        data-tip="打卡紀錄" onclick="go('records',this)"><span class="ni">📋</span><span>紀錄</span></button>
+    <button class="nav-btn admin-nav"      data-tip="今日出勤" onclick="go('board',this)"><span class="ni">✅</span><span>出勤</span><b class="nav-badge" id="boardBadge"></b></button>
     <button class="nav-btn admin-nav"      data-tip="月曆排班" onclick="go('schedule',this)"><span class="ni">📅</span><span>排班</span></button>
     <button class="nav-btn admin-nav"      data-tip="打卡紀錄總覽" onclick="go('records',this)"><span class="ni">📋</span><span>紀錄總覽</span></button>
     <button class="nav-btn admin-nav"      data-tip="班別設定" onclick="go('shifts',this)"><span class="ni">🏷️</span><span>班別</span></button>
@@ -939,6 +973,33 @@ textarea { resize: vertical; min-height: 52px; }
       </div>
       <div id="recSummary"></div>
       <div class="card"><div class="rec-list" id="allRecList"></div></div>
+    </div>
+
+    <!-- 今日出勤看板 -->
+    <div class="page admin-pg" id="page-board" data-admin-only="1">
+      <div class="pg-title">今日<span>出勤</span></div>
+      <div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:.8rem;">
+        <input type="date" id="boardDate" style="width:150px;" onchange="renderBoard()">
+        <button class="btn btn-ghost btn-sm" onclick="boardToday()">回到今天</button>
+        <button class="btn btn-ghost btn-sm" onclick="renderBoard()">🔄 重新整理</button>
+        <button class="btn btn-ghost btn-sm" onclick="openManualPunchModal()">🕐 補登打卡</button>
+        <span id="boardNow" style="font-size:.76rem;color:var(--muted2);"></span>
+      </div>
+      <div class="stats4" id="boardStats"></div>
+      <div class="card">
+        <div class="card-hd"><span class="card-hd-title">員工出勤狀態</span><span style="font-size:.72rem;color:var(--muted2);">紅色＝要補卡　黃色＝還沒到時間或剛過下班時間　綠色＝正常　灰色＝休假或沒排班</span></div>
+        <div id="boardList"></div>
+      </div>
+      <div class="card">
+        <div class="card-hd">
+          <span class="card-hd-title">過去待補卡</span>
+          <span style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;">
+            <input type="month" id="boardMonth" style="width:175px;" onchange="renderBoard()">
+            <label style="font-size:.74rem;color:var(--muted2);display:flex;align-items:center;gap:.3rem;cursor:pointer;"><input type="checkbox" id="boardShowIgnored" style="width:auto;" onchange="renderBoard()"><span style="white-space:nowrap;">顯示已略過</span></label>
+          </span>
+        </div>
+        <div id="boardTodo"></div>
+      </div>
     </div>
 
     <!-- 班別 -->
@@ -1136,7 +1197,7 @@ let dragShiftId = null;  // currently dragged shift
 let recFilter = 'all';
 const WD = ['一','二','三','四','五','六','日'];
 const COLORS = ['#3b82f6','#06b6d4','#10b981','#8b5cf6','#f59e0b','#9e4f4f','#f97316','#ec4899'];
-var PAGE_TITLES = {punch:'今日打卡',mySchedule:'我的班表',schedule:'月曆排班',records:'打卡紀錄',shifts:'班別設定',employees:'員工管理',settings:'系統設定'};
+var PAGE_TITLES = {punch:'今日打卡',mySchedule:'我的班表',schedule:'月曆排班',records:'打卡紀錄',board:'今日出勤',shifts:'班別設定',employees:'員工管理',settings:'系統設定'};
 var _hwCache = {};
 var _hwLoading = {};
 
@@ -1389,7 +1450,7 @@ function applyUserUI(){
 
   // Default landing page
   if(isAdmin){
-    go('schedule', document.querySelector('.nav-btn.admin-nav'));
+    go('board', document.querySelector('.nav-btn.admin-nav'));
   } else {
     go('punch', document.querySelector('.nav-btn.emp-nav'));
   }
@@ -1437,6 +1498,7 @@ function go(id, btn){
   document.getElementById('topTitle').innerHTML = t.slice(0,mid) + '<span>' + t.slice(mid) + '</span>';
 
   try {
+    if(id === 'board')        renderBoard();
     if(id === 'schedule')   { renderCalendar(); renderDragPanel(); }
     if(id === 'records')    { renderRecords(); renderAllRecFilterOpts(); }
     if(id === 'shifts')       renderShiftList();
@@ -2127,6 +2189,11 @@ function updatePunchUI(){
 function doPunch(type){
   const empId = getEmpId();
   if(!empId){ toast('請先登入','te'); return; }
+  reloadState();   // 先讀最新資料，避免舊分頁覆蓋其他分頁剛打的卡
+  if(records.some(r=>r.empId===empId && r.date===todayStr() && r.type===type)){
+    toast(type==='in' ? '今天已經打過上班卡了' : '今天已經打過下班卡了','tw');
+    updatePunchUI(); renderTodayRecs(); return;
+  }
 
   if(settings.geoEnabled){
     if(!window._geoReady){ toast('⏳ 定位取得中，請稍候再試','tw'); return; }
@@ -2509,9 +2576,10 @@ function recRowHtml(r, showDel=false){
   </div>`;
 }
 function delRec(id){
+  reloadState();
   records=records.filter(r=>r.id!==id);
   save('pr2_records',records);
-  renderTodayRecs(); renderRecords(); updateStats();
+  renderTodayRecs(); renderRecords(); updateStats(); renderBoard();
   toast('已刪除','ti');
 }
 // ════════════════════════════════════════
@@ -2537,6 +2605,7 @@ function openManualPunchModal(){
 }
 
 function saveManualPunch(){
+  reloadState();
   const empId = document.getElementById('mpEmpSel').value;
   const date  = document.getElementById('mpDate').value;
   const type  = document.getElementById('mpType').value;
@@ -2589,10 +2658,11 @@ function saveManualPunch(){
   records.sort((a,b) => (b.date+b.time).localeCompare(a.date+a.time));
   save('pr2_records', records);
   closeModal('manualPunchModal');
-  renderRecords(); renderTodayRecs(); updateStats();
+  renderRecords(); renderTodayRecs(); updateStats(); renderBoard();
   toast(`✅ 已補登 ${emp?.name} ${type==='in'?'上班':'下班'} ${date} ${time}`,'ts');
 }
 function saveOvertime(){
+  reloadState();
   const empId  = document.getElementById('otEmpSel').value;
   const date   = document.getElementById('otDate').value;
   const hours  = parseFloat(document.getElementById('otHours').value)||0;
@@ -2631,6 +2701,7 @@ function openRecEdit(id){
   openModal('recEditModal');
 }
 function saveRecEdit(){
+  reloadState();
   const id  = parseInt(document.getElementById('recEditId').value);
   const idx = records.findIndex(r=>r.id===id);
   if(idx===-1){ toast('找不到紀錄','te'); return; }
@@ -2890,6 +2961,7 @@ function exportBackup(auto){
     records,
     settings,
     empPasswords,
+    boardIgnore: ignMap(),
   };
   const json = JSON.stringify(backup, null, 2);
   const blob = new Blob([json], {type:'application/json'});
@@ -2945,6 +3017,7 @@ function importBackup(input){
       renderEmpList(); renderEmpSel(); renderShiftList();
       renderDragPanel(); renderRecords(); renderTodayRecs();
       updateStats(); renderAllRecFilterOpts();
+      boardIgnoreMap = data.boardIgnore || {}; save('pr2_boardIgnore', boardIgnoreMap); renderBoard();
       const info = document.getElementById('backupInfo');
       if(info) info.textContent = `✅ 已還原：${employees.length} 名員工、${shifts.length} 個班別、${records.length} 筆紀錄（備份時間：${data.exportedAt?.slice(0,10)||'不明'}）`;
       toast(`✅ 還原成功！${employees.length} 名員工、${records.length} 筆紀錄`,'ts');
@@ -2955,6 +3028,206 @@ function importBackup(input){
   };
   reader.readAsText(file);
 }
+
+// ════════════════════════════════════════
+// 多分頁同步：避免舊分頁拿過期資料覆蓋別人剛打的卡
+// ════════════════════════════════════════
+var boardIgnoreMap;
+function ignMap(){ if(!boardIgnoreMap) boardIgnoreMap = load('pr2_boardIgnore', {}) || {}; return boardIgnoreMap; }
+function reloadState(){
+  records      = load('pr2_records',   records);
+  employees    = load('pr2_employees', employees);
+  shifts       = load('pr2_shifts',    shifts);
+  schedule     = load('pr2_schedule',  schedule);
+  settings     = load('pr2_settings',  settings);
+  empPasswords = load('pr2_empPwd',    empPasswords);
+  boardIgnoreMap = load('pr2_boardIgnore', ignMap()) || {};
+}
+function softRefresh(){
+  try{
+    if(!currentUser) return;
+    const active = document.querySelector('.page.active')?.id || '';
+    updatePunchUI(); updateStats(); renderTodayRecs();
+    if(active==='page-records')    renderRecords();
+    if(active==='page-board')      renderBoard(); else updateBoardBadge();
+    if(active==='page-schedule')   renderCalendar();
+    if(active==='page-shifts')     renderShiftList();
+    if(active==='page-employees')  renderEmpList();
+    if(active==='page-mySchedule') renderMyCalendar();
+  }catch(e){ console.error('softRefresh', e); }
+}
+window.addEventListener('storage', e=>{
+  if(e.key && (!e.key.startsWith('pr2_') || e.key==='pr2_currentUser' || e.key==='pr2_lastAutoBackup')) return;
+  reloadState(); softRefresh();
+});
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ reloadState(); softRefresh(); } });
+window.addEventListener('focus', ()=>{ reloadState(); softRefresh(); });
+
+// ════════════════════════════════════════
+// 今日出勤看板（管理員）
+// ════════════════════════════════════════
+function boardTol(){ return 30; }  // 過了下班時間幾分鐘還沒打下班卡才算「缺下班卡」
+function hmToMin(t){ const p = String(t||'0:0').split(':').map(Number); return p[0]*60+(p[1]||0); }
+function bdEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function buildRecIndex(){
+  const idx = {};
+  records.forEach(r=>{
+    if(r.type!=='in' && r.type!=='out') return;
+    const k = r.empId+'|'+r.date;
+    (idx[k] = idx[k] || {in:[], out:[]})[r.type].push(r);
+  });
+  return idx;
+}
+// 判斷某員工某天的出勤狀態。level: red 要補卡 / yellow 待觀察 / green 正常 / gray 無需打卡
+function dayStatus(emp, date, idx, now){
+  const today = todayStr();
+  const sid = schedule[emp.id+':'+date];
+  const shift = shifts.find(s=>s.id===sid) || null;
+  const rc = idx[emp.id+'|'+date] || {in:[], out:[]};
+  const inRec  = rc.in.slice().sort((a,b)=>a.time.localeCompare(b.time))[0] || null;
+  const outRec = rc.out.slice().sort((a,b)=>a.time.localeCompare(b.time)).pop() || null;
+  const st = {emp, date, shift, sid, inRec, outRec, miss:[], level:'gray', label:''};
+  const isPast = date < today;
+  const nowMin = now.getHours()*60+now.getMinutes();
+  if(date > today){ st.label = shift ? '尚未到' : '—'; return st; }
+  if(sid==='off' || sid==='holiday'){
+    if(inRec || outRec){ st.level='green'; st.label='休假日有打卡'; } else { st.label = sid==='off' ? '休假' : '假日'; }
+    return st;
+  }
+  if(inRec && outRec){ st.level='green'; st.label='已完成'; return st; }
+  let startMin = 0, endMin = 0;
+  if(shift){
+    startMin = hmToMin(shift.start) + (shift.grace||0);
+    endMin = hmToMin(shift.end);
+    if(endMin <= hmToMin(shift.start)) endMin += 1440;
+  }
+  if(inRec && !outRec){
+    if(isPast || (shift && nowMin >= endMin + boardTol())){ st.level='red'; st.label='缺下班卡'; st.miss=['out']; }
+    else if(shift && nowMin >= endMin){ st.level='yellow'; st.label='已過下班時間'; }
+    else { st.level='green'; st.label='上班中'; }
+    return st;
+  }
+  if(!inRec && outRec){ st.level='red'; st.label='缺上班卡'; st.miss=['in']; return st; }
+  if(!shift){ st.label = (emp.flexible || emp.empType==='pt') ? '彈性・未打卡' : '未排班'; return st; }
+  if(isPast || nowMin >= endMin){ st.level='red'; st.label='整天沒打卡'; st.miss=['in','out']; }
+  else if(nowMin >= startMin){ st.level='red'; st.label='未打上班卡'; st.miss=['in']; }
+  else { st.level='yellow'; st.label='尚未到上班時間'; }
+  return st;
+}
+// 某個月份（到今天為止）所有需要補卡的項目
+function boardMissList(ym, idx, now, includeToday){
+  const today = todayStr();
+  const p = ym.split('-').map(Number);
+  const last = new Date(p[0], p[1], 0).getDate();
+  const out = [];
+  for(let d=1; d<=last; d++){
+    const date = `${p[0]}-${pad(p[1])}-${pad(d)}`;
+    if(includeToday ? date > today : date >= today) break;
+    employees.forEach(emp=>{ const s = dayStatus(emp, date, idx, now); if(s.miss.length) out.push(s); });
+  }
+  out.sort((a,b)=> b.date.localeCompare(a.date) || a.emp.name.localeCompare(b.emp.name,'zh-Hant'));
+  return out;
+}
+function boardBadgeCount(){
+  const now = new Date(), idx = buildRecIndex();
+  const pm = new Date(now.getFullYear(), now.getMonth()-1, 1);
+  const prevYm = `${pm.getFullYear()}-${pad(pm.getMonth()+1)}`;
+  let n = 0;
+  [prevYm, monthStr()].forEach(ym=>{
+    n += boardMissList(ym, idx, now, true).filter(s=>!ignMap()[s.emp.id+'|'+s.date]).length;
+  });
+  return n;
+}
+function updateBoardBadge(){
+  const b = document.getElementById('boardBadge');
+  if(!b) return;
+  if(currentUser?.role !== 'admin'){ b.style.display='none'; return; }
+  const n = boardBadgeCount();
+  b.textContent = n > 99 ? '99+' : n;
+  b.style.display = n > 0 ? 'block' : 'none';
+}
+function boardToday(){ const el = document.getElementById('boardDate'); if(el) el.value = todayStr(); renderBoard(); }
+function boardFix(empId, date, type){
+  openManualPunchModal();
+  document.getElementById('mpEmpSel').value = empId;
+  document.getElementById('mpDate').value = date;
+  document.getElementById('mpType').value = type;
+  const sh = shifts.find(s=>s.id===schedule[empId+':'+date]);
+  document.getElementById('mpTime').value = sh ? (type==='in' ? sh.start : sh.end) : '';
+  toast('已帶入班別時間，請依實際時間修改後儲存','ti');
+}
+function boardIgnore(empId, date, undo){
+  reloadState();
+  const k = empId+'|'+date;
+  if(undo) delete ignMap()[k]; else ignMap()[k] = true;
+  save('pr2_boardIgnore', boardIgnoreMap);
+  renderBoard();
+}
+function bdTimeCell(rec, missing){
+  if(rec){
+    const late = (rec.type==='in' && rec.lateMin>0) ? `<span class="bd-late">遲到 ${rec.lateMin} 分</span>` : '';
+    return `<div class="bd-time">${rec.time.slice(0,5)}${rec.isManual?'<span class="bd-tag">補</span>':''}${late}</div>`;
+  }
+  return `<div class="bd-time ${missing?'bd-miss':''}">${missing?'缺':'—'}</div>`;
+}
+function bdFixButtons(s){
+  return s.miss.map(t=>`<button class="btn btn-gold btn-sm" onclick="boardFix('${s.emp.id}','${s.date}','${t}')">補登${t==='in'?'上班':'下班'}</button>`).join('');
+}
+function renderBoard(){
+  const dEl = document.getElementById('boardDate');
+  if(!dEl) return;
+  if(!dEl.value) dEl.value = todayStr();
+  const mEl = document.getElementById('boardMonth');
+  if(!mEl.value) mEl.value = monthStr();
+  const date = dEl.value, now = new Date(), idx = buildRecIndex();
+  document.getElementById('boardNow').textContent = '更新時間 ' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+
+  // 上半：當天每位員工
+  const rows = employees.map(e=>dayStatus(e, date, idx, now));
+  const order = {red:0, yellow:1, green:2, gray:3};
+  rows.sort((a,b)=> order[a.level]-order[b.level] || a.emp.name.localeCompare(b.emp.name,'zh-Hant'));
+  const cnt = l => rows.filter(r=>r.level===l).length;
+  const card = (n, label, color) => `<div class="scard"><div class="sval" style="color:${color};">${n}</div><div class="slbl">${label}</div></div>`;
+  document.getElementById('boardStats').innerHTML =
+    card(cnt('red'),'需要補卡','var(--rose)') + card(cnt('yellow'),'待觀察','var(--amber)') +
+    card(cnt('green'),'上班中／已完成','var(--sage)') + card(cnt('gray'),'休假／未排班','var(--muted2)');
+  const head = `<div class="bd-row bd-head"><div>員工</div><div>班別</div><div>上班</div><div>下班</div><div>狀態</div><div></div></div>`;
+  document.getElementById('boardList').innerHTML = rows.length ? head + rows.map(s=>{
+    const shiftTxt = s.shift
+      ? `<span class="bd-dot" style="background:${bdEsc(s.shift.color)};"></span>${bdEsc(s.shift.name)}<span class="bd-sub">${s.shift.start}–${s.shift.end}</span>`
+      : (s.sid==='off' ? '休假' : s.sid==='holiday' ? '假日' : '未排班');
+    return `<div class="bd-row bd-${s.level}">
+      <div><b>${bdEsc(s.emp.name)}</b><span class="bd-sub">${bdEsc(s.emp.dept||'')}・${s.emp.empType==='pt'?'PT':'FT'}</span></div>
+      <div>${shiftTxt}</div>
+      ${bdTimeCell(s.inRec, s.miss.includes('in'))}
+      ${bdTimeCell(s.outRec, s.miss.includes('out'))}
+      <div><span class="bd-b bd-b-${s.level}">${s.label}</span></div>
+      <div class="bd-act">${bdFixButtons(s)}</div>
+    </div>`;
+  }).join('') : '<div class="bd-empty">還沒有員工，請先到「員工」頁新增</div>';
+
+  // 下半：過去待補卡（選定月份、不含今天）
+  const showIgnored = document.getElementById('boardShowIgnored').checked;
+  const all = boardMissList(mEl.value, idx, now, false);
+  const list = all.filter(s => showIgnored || !ignMap()[s.emp.id+'|'+s.date]);
+  const wd = ['日','一','二','三','四','五','六'];
+  document.getElementById('boardTodo').innerHTML = list.length ? list.map(s=>{
+    const ig = !!ignMap()[s.emp.id+'|'+s.date];
+    const w = wd[new Date(s.date+'T00:00:00').getDay()];
+    return `<div class="bd-todo" ${ig?'style="opacity:.55;"':''}>
+      <div class="bd-time">${s.date.slice(5)}（${w}）</div>
+      <div><b>${bdEsc(s.emp.name)}</b></div>
+      <div><span class="bd-b bd-b-red">${s.label}</span></div>
+      <div class="bd-act">${ig ? `<button class="btn btn-ghost btn-sm" onclick="boardIgnore('${s.emp.id}','${s.date}',true)">還原</button>` : bdFixButtons(s) + `<button class="btn btn-ghost btn-sm" data-tip="這天確實沒出勤或不需補卡" onclick="boardIgnore('${s.emp.id}','${s.date}')">略過</button>`}</div>
+    </div>`;
+  }).join('') : `<div class="bd-empty">${all.length ? '這個月的待補卡都已略過' : '這個月沒有待補卡 ✅'}</div>`;
+  updateBoardBadge();
+}
+setInterval(()=>{
+  if(currentUser?.role !== 'admin') return;
+  const active = document.querySelector('.page.active')?.id;
+  if(active==='page-board' && !document.querySelector('.modal-bg.open')) renderBoard(); else updateBoardBadge();
+}, 60000);
 
 function saveSettings(){
   const np=document.getElementById('newAdminPwd').value.trim();
@@ -3011,20 +3284,20 @@ function saveSettings(){
     if(!shift) return;
     
     const now = new Date();
-    const [endH, endM] = shift.endTime.split(':').map(Number);
+    const [endH, endM] = shift.end.split(':').map(Number);
     const endMin = endH * 60 + endM;
     const nowMin = now.getHours() * 60 + now.getMinutes();
     
     // 上班時間到了但沒打上班卡
-    const [startH, startM] = shift.startTime.split(':').map(Number);
+    const [startH, startM] = shift.start.split(':').map(Number);
     const startMin = startH * 60 + startM;
-    const lateLimit = (shifts.find(s=>s.id===sid)?.lateLimit || 5);
+    const lateLimit = ((shifts.find(s=>s.id===sid)?.grace) || 0) + 5;
     if(nowMin >= startMin + lateLimit && !hasIn){
-      showPunchReminder('⚠️ 你還沒打上班卡！', '班別 ' + shift.name + ' 上班時間 ' + shift.startTime + '，請盡快打卡');
+      showPunchReminder('⚠️ 你還沒打上班卡！', '班別 ' + shift.name + ' 上班時間 ' + shift.start + '，請盡快打卡');
     }
     // 下班時間到了但沒打下班卡（且已打上班卡）
     else if(nowMin >= endMin && hasIn && !hasOut){
-      showPunchReminder('⚠️ 你還沒打下班卡！', '班別 ' + shift.name + ' 下班時間 ' + shift.endTime + '，請記得打卡');
+      showPunchReminder('⚠️ 你還沒打下班卡！', '班別 ' + shift.name + ' 下班時間 ' + shift.end + '，請記得打卡');
     }
   }
 
