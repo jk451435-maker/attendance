@@ -600,6 +600,11 @@ textarea { resize: vertical; min-height: 52px; }
   .punch-pair { grid-template-columns:1fr; }
 }
 
+/* ── 員工端缺卡提示 ── */
+.miss-banner{background:rgba(143,63,63,.08);border:1px solid rgba(143,63,63,.3);border-left:4px solid var(--rose);border-radius:8px;padding:.75rem 1rem;margin-bottom:.9rem;font-size:.84rem;line-height:1.6;}
+.miss-banner b{color:var(--rose);}
+.miss-banner ul{margin:.35rem 0 .35rem 1.1rem;padding:0;}
+.miss-banner .mb-hint{color:var(--muted2);font-size:.76rem;}
 /* ── 今日出勤看板 ── */
 .nav-btn{position:relative;}
 .nav-badge{display:none;position:absolute;top:3px;right:6px;min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:var(--rose);color:#fff;font-size:.66rem;font-weight:700;line-height:17px;text-align:center;}
@@ -854,6 +859,7 @@ textarea { resize: vertical; min-height: 52px; }
     <!-- 打卡 -->
     <div class="page active" id="page-punch">
       <div class="pg-title">今日<span>打卡</span></div>
+      <div id="missBanner" class="miss-banner" style="display:none;"></div>
       <div class="late-banner" id="lateBanner">⚠️ <span id="lateMsg"></span></div>
       <div id="geoBar">
         <div style="display:flex;align-items:center;gap:.65rem;">
@@ -1499,6 +1505,7 @@ function go(id, btn){
 
   try {
     if(id === 'board')        renderBoard();
+    if(id === 'punch')        renderMyMissBanner();
     if(id === 'schedule')   { renderCalendar(); renderDragPanel(); }
     if(id === 'records')    { renderRecords(); renderAllRecFilterOpts(); }
     if(id === 'shifts')       renderShiftList();
@@ -3047,7 +3054,7 @@ function softRefresh(){
   try{
     if(!currentUser) return;
     const active = document.querySelector('.page.active')?.id || '';
-    updatePunchUI(); updateStats(); renderTodayRecs();
+    updatePunchUI(); updateStats(); renderTodayRecs(); renderMyMissBanner();
     if(active==='page-records')    renderRecords();
     if(active==='page-board')      renderBoard(); else updateBoardBadge();
     if(active==='page-schedule')   renderCalendar();
@@ -3137,6 +3144,30 @@ function boardBadgeCount(){
     n += boardMissList(ym, idx, now, true).filter(s=>!ignMap()[s.emp.id+'|'+s.date]).length;
   });
   return n;
+}
+// 員工登入後，在打卡頁提示本人過去缺卡的日期（與管理員看板同一套判斷，管理員按「略過」的也不再提示）
+function renderMyMissBanner(){
+  const el = document.getElementById('missBanner');
+  if(!el) return;
+  if(!currentUser || currentUser.role==='admin'){ el.style.display='none'; return; }
+  const now = new Date(), idx = buildRecIndex();
+  const pm = new Date(now.getFullYear(), now.getMonth()-1, 1);
+  const prevYm = `${pm.getFullYear()}-${pad(pm.getMonth()+1)}`;
+  const wd = ['日','一','二','三','四','五','六'];
+  const items = [];
+  [monthStr(), prevYm].forEach(ym=>{
+    boardMissList(ym, idx, now, false).forEach(s=>{
+      if(s.emp.id===currentUser.id && !ignMap()[s.emp.id+'|'+s.date]) items.push(s);
+    });
+  });
+  if(!items.length){ el.style.display='none'; return; }
+  const txt = {in:'缺上班卡', out:'缺下班卡'};
+  const li = items.slice(0,12).map(s=>{
+    const w = wd[new Date(s.date+'T00:00:00').getDay()];
+    return `<li>${s.date.slice(5)}（${w}）${s.miss.map(t=>txt[t]).join('、')}</li>`;
+  }).join('');
+  el.innerHTML = `⚠️ <b>你有 ${items.length} 天忘了打卡</b><ul>${li}</ul>${items.length>12?`<div class="mb-hint">還有 ${items.length-12} 筆較早的…</div>`:''}<div class="mb-hint">請告訴店長補登，並說明實際上下班時間。</div>`;
+  el.style.display = 'block';
 }
 function updateBoardBadge(){
   const b = document.getElementById('boardBadge');
