@@ -432,7 +432,8 @@ textarea { resize: vertical; min-height: 52px; }
   transition: all .15s;
 }
 .ftab.active { background: var(--blue); color: #1a1612; border-color: var(--blue); font-weight: 700; }
-.rec-list { max-height: 380px; overflow-y: auto; }
+.rec-list { max-height: calc(100vh - 340px); min-height: 320px; overflow-y: auto; }
+.rf-lbl{font-size:.74rem;color:var(--muted2);white-space:nowrap;}
 .rec-list::-webkit-scrollbar { width: 3px; }
 .rec-list::-webkit-scrollbar-thumb { background: var(--border2); }
 .rec-row {
@@ -607,7 +608,7 @@ textarea { resize: vertical; min-height: 52px; }
 .miss-banner .mb-hint{color:var(--muted2);font-size:.76rem;}
 /* ── 今日出勤看板 ── */
 .nav-btn{position:relative;}
-.nav-badge{display:none;position:absolute;top:3px;right:6px;min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:var(--rose);color:#fff;font-size:.66rem;font-weight:700;line-height:17px;text-align:center;}
+.nav-badge{display:none;position:absolute;top:50%;right:10px;transform:translateY(-50%);min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:var(--rose);color:#fff;font-size:.66rem;font-weight:700;line-height:17px;text-align:center;}
 .bd-row{display:grid;grid-template-columns:minmax(110px,1.1fr) minmax(130px,1.3fr) 82px 82px minmax(110px,.9fr) minmax(130px,1.2fr);gap:.6rem;align-items:center;padding:.7rem 1rem;border-bottom:1px solid var(--border);border-left:4px solid transparent;font-size:.84rem;}
 .bd-row:last-child{border-bottom:none;}
 .bd-head{font-size:.7rem;color:var(--muted2);background:var(--s2);padding-top:.45rem;padding-bottom:.45rem;}
@@ -940,13 +941,14 @@ textarea { resize: vertical; min-height: 52px; }
           <button class="btn btn-ghost btn-sm" onclick="calPrev()" data-tip="上個月">◀</button>
           <span style="font-size:.9rem;font-weight:700;" id="calTitle"></span>
           <button class="btn btn-ghost btn-sm" onclick="calNext()" data-tip="下個月">▶</button>
+          <button class="btn btn-ghost btn-sm" onclick="calToday()" data-tip="回到本月並捲到今天">今天</button>
         </div>
         <div style="display:flex;gap:.5rem;align-items:center;">
           <button class="btn btn-ghost btn-sm" onclick="exportScheduleExcel()" data-tip="匯出本月排班表">📊 匯出排班</button>
         </div>
       </div>
       <div class="card">
-        <div style="overflow-x:auto;">
+        <div id="schedWrap" style="overflow-x:auto;">
           <table id="schedGrid" style="border-collapse:separate;border-spacing:2px;min-width:max-content;width:100%;"></table>
         </div>
       </div>
@@ -957,15 +959,19 @@ textarea { resize: vertical; min-height: 52px; }
       <div class="pg-title">打卡<span>紀錄</span></div>
       <div class="admin-only-el" style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:.8rem;">
         <select id="filterEmpRec" style="width:128px;" onchange="renderRecords()"><option value="">全部員工</option></select>
+        <span class="rf-lbl">日期範圍</span>
         <input type="date" id="filterDateFrom" style="width:140px;" onchange="onDateFilterChange()">
-        <span style="color:var(--muted2);font-size:.82rem;">—</span>
+        <span style="color:var(--muted2);font-size:.82rem;">到</span>
         <input type="date" id="filterDateTo" style="width:140px;" onchange="onDateFilterChange()">
         <button class="btn btn-ghost btn-sm" onclick="clearDateFilter()" data-tip="清除日期篩選">✕ 清除</button>
         <button class="btn btn-sage btn-sm" onclick="openOvertimeModal()" data-tip="手動為員工登錄加班時數">⏰ 登錄加班</button>
         <button class="btn btn-ghost btn-sm" onclick="openManualPunchModal()" data-tip="補登員工打卡紀錄">🕐 補登打卡</button>
-        <button class="btn btn-gold btn-sm" onclick="exportExcel()">📊 匯出</button>
-        <button class="btn btn-gold btn-sm" onclick="exportSalaryReport()">💰 薪資報表</button>
-        <input type="month" id="exportMonth" style="width:138px;">
+        <button class="btn btn-gold btn-sm" onclick="exportExcel()" data-tip="依上方篩選條件匯出">📊 匯出目前篩選</button>
+        <span style="display:inline-flex;align-items:center;gap:.4rem;padding:.2rem .5rem;border:1px solid var(--border);border-radius:8px;background:var(--s2);">
+          <span class="rf-lbl">薪資月份</span>
+          <input type="month" id="exportMonth" style="width:150px;">
+          <button class="btn btn-gold btn-sm" onclick="exportSalaryReport()">💰 匯出薪資報表</button>
+        </span>
       </div>
       <div class="filter-row">
         <button class="ftab active" onclick="setFilter('all',this)">全部</button>
@@ -1506,6 +1512,7 @@ function go(id, btn){
   try {
     if(id === 'board')        renderBoard();
     if(id === 'punch')        renderMyMissBanner();
+    if(id === 'records'){ const em=document.getElementById('exportMonth'); if(em && !em.value) em.value = monthStr(); }
     if(id === 'schedule')   { renderCalendar(); renderDragPanel(); }
     if(id === 'records')    { renderRecords(); renderAllRecFilterOpts(); }
     if(id === 'shifts')       renderShiftList();
@@ -1865,6 +1872,17 @@ function renderCalendar(){
   });
   html += '</tbody>';
   table.innerHTML = html;
+  // 顯示當月時，自動把今天那一欄捲到畫面中間；其他月份回到最左邊
+  const wrap = document.getElementById('schedWrap');
+  if(wrap){
+    const col = table.querySelector('th.today-col');
+    if(col){ wrap.scrollLeft = Math.max(0, col.offsetLeft - wrap.clientWidth/2 + col.offsetWidth/2); }
+    else { wrap.scrollLeft = 0; }
+  }
+}
+
+function calToday(){
+  const n = new Date(); calY = n.getFullYear(); calM = n.getMonth(); renderCalendar();
 }
 
 function gridDrop(empId, ds){
