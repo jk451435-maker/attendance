@@ -876,9 +876,9 @@ textarea { resize: vertical; min-height: 52px; }
         <span id="tsbIcon" style="font-size:1.2rem;">📋</span>
         <div><div class="tsb-name" id="tsbName"></div><div class="tsb-time" id="tsbTime"></div></div>
       </div>
-      <div class="stats4">
-        <div class="scard"><div class="sval" id="sTodayAll">0</div><div class="slbl">今日打卡</div></div>
-        <div class="scard"><div class="sval" id="sTodayIn">0</div><div class="slbl">上班人數</div></div>
+      <div class="stats4" id="punchStats">
+        <div class="scard store-stat"><div class="sval" id="sTodayAll">0</div><div class="slbl">今日打卡</div></div>
+        <div class="scard store-stat"><div class="sval" id="sTodayIn">0</div><div class="slbl">上班人數</div></div>
         <div class="scard"><div class="sval" id="sMyHours">0h</div><div class="slbl">本人工時</div></div>
         <div class="scard"><div class="sval" id="sMonthDays">0</div><div class="slbl">本月出勤</div></div>
       </div>
@@ -1459,6 +1459,11 @@ function applyUserUI(){
 
   // admin-only-el (toolbar sections)
   document.querySelectorAll('.admin-only-el').forEach(el => el.style.display = isAdmin ? 'flex' : 'none');
+
+  // 全店統計只給管理員看；員工只看自己的工時與出勤
+  document.querySelectorAll('.store-stat').forEach(el => el.style.display = isAdmin ? '' : 'none');
+  const ps = document.getElementById('punchStats');
+  if(ps) ps.style.gridTemplateColumns = isAdmin ? '' : 'repeat(2,1fr)';
 
   // Default landing page
   if(isAdmin){
